@@ -1,0 +1,6 @@
+.DS_Store
+.claude/
+fuellog-web.zip
+*.csv
+xcuserdata/
+油跡備份-*.json

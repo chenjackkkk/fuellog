@@ -1,0 +1,50 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		5C678D1BE01FCAD428BEFC8D /* FuelLogApp.swift */ = {isa = PBXBuildFile; fileRef = B64C2EBF70BF62A570433ECE; };
+		B64C2EBF70BF62A570433ECE /* FuelLogApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuelLogApp.swift; sourceTree = "<group>"; };
+		EE1D18F233A18F8FE7380174 /* Models.swift */ = {isa = PBXBuildFile; fileRef = 5A9357E796B1FEE3F2E57DD5; };
+		5A9357E796B1FEE3F2E57DD5 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		D5D5D2C2AD1A72AF21523702 /* Stats.swift */ = {isa = PBXBuildFile; fileRef = D424F7A5E623E7307E052DE8; };
+		D424F7A5E623E7307E052DE8 /* Stats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stats.swift; sourceTree = "<group>"; };
+		61D043D974340DF5ED0FE451 /* Store.swift */ = {isa = PBXBuildFile; fileRef = 0C3D2A14BDE4B16B0A2E123F; };
+		0C3D2A14BDE4B16B0A2E123F /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
+		03C24907FB50FDEDBC068EBF /* Components.swift */ = {isa = PBXBuildFile; fileRef = D0A04B7F2517B7B1434596EF; };
+		D0A04B7F2517B7B1434596EF /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		AB90AD1264D6A6F2833AD3FD /* Forms.swift */ = {isa = PBXBuildFile; fileRef = FAF96D950EB39C7D75807334; };
+		FAF96D950EB39C7D75807334 /* Forms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Forms.swift; sourceTree = "<group>"; };
+		BDB63677CE0506690EF0514C /* LogView.swift */ = {isa = PBXBuildFile; fileRef = 74A660AA61612734B546892C; };
+		74A660AA61612734B546892C /* LogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogView.swift; sourceTree = "<group>"; };
+		6C94FDC1F37CAAA459EF7D11 /* RemindersView.swift */ = {isa = PBXBuildFile; fileRef = 54B5ADBA46C35E08442266F1; };
+		54B5ADBA46C35E08442266F1 /* RemindersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemindersView.swift; sourceTree = "<group>"; };
+		05847EC99A3848603A2BEA92 /* RootView.swift */ = {isa = PBXBuildFile; fileRef = ACEBCAA605A3C909C8ED8D4B; };
+		ACEBCAA605A3C909C8ED8D4B /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		FDB06A48DC3C4C45CF12DA74 /* SettingsView.swift */ = {isa = PBXBuildFile; fileRef = 9BF38CEC64CD7B2D881CB3C8; };
+		9BF38CEC64CD7B2D881CB3C8 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		8717CBACC1F4AA4254837915 /* StatsView.swift */ = {isa = PBXBuildFile; fileRef = 4F8364AE4335572914224631; };
+		4F8364AE4335572914224631 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
+		A00EF708E1D0325E5045D076 = {isa = PBXBuildFile; fileRef = 04C2AD204419311774069ECC; };
+		04C2AD204419311774069ECC = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		D2A57DC1D883FD21FB995169 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FuelLog.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FAD58DE7366495DB4650CFEF = {isa = PBXGroup; children = (9EBC5C1A100952F16914A950, 0A703D05EADA741E291B6550,);  sourceTree = "<group>"; };
+		0A703D05EADA741E291B6550 = {isa = PBXGroup; children = (D2A57DC1D883FD21FB995169,); name = Products; sourceTree = "<group>"; };
+		9EBC5C1A100952F16914A950 = {isa = PBXGroup; children = (B64C2EBF70BF62A570433ECE, 5624E3F01804C9A0FC687E23, 9DAC8FE2B6FE9F1FD16DC661, 04C2AD204419311774069ECC,); path = FuelLog; sourceTree = "<group>"; };
+		5624E3F01804C9A0FC687E23 = {isa = PBXGroup; children = (5A9357E796B1FEE3F2E57DD5, D424F7A5E623E7307E052DE8, 0C3D2A14BDE4B16B0A2E123F,); path = Core; sourceTree = "<group>"; };
+		9DAC8FE2B6FE9F1FD16DC661 = {isa = PBXGroup; children = (D0A04B7F2517B7B1434596EF, FAF96D950EB39C7D75807334, 74A660AA61612734B546892C, 54B5ADBA46C35E08442266F1, ACEBCAA605A3C909C8ED8D4B, 9BF38CEC64CD7B2D881CB3C8, 4F8364AE4335572914224631,); path = Views; sourceTree = "<group>"; };
+		25D902C24283AB8CFBAC54DF = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (5C678D1BE01FCAD428BEFC8D, EE1D18F233A18F8FE7380174, D5D5D2C2AD1A72AF21523702, 61D043D974340DF5ED0FE451, 03C24907FB50FDEDBC068EBF, AB90AD1264D6A6F2833AD3FD, BDB63677CE0506690EF0514C, 6C94FDC1F37CAAA459EF7D11, 05847EC99A3848603A2BEA92, FDB06A48DC3C4C45CF12DA74, 8717CBACC1F4AA4254837915,); runOnlyForDeploymentPostprocessing = 0; };
+		9B207167E5381C47682C6B4F = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A00EF708E1D0325E5045D076,); runOnlyForDeploymentPostprocessing = 0; };
+		8F51EF3B9040A527832BEBBA = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		058DE92451763E137316DF3A = {isa = PBXNativeTarget; buildConfigurationList = 1BC6BF66902A751AC8EC7A9F; buildPhases = (25D902C24283AB8CFBAC54DF, 8F51EF3B9040A527832BEBBA, 9B207167E5381C47682C6B4F,); buildRules = (); dependencies = (); name = FuelLog; productName = FuelLog; productReference = D2A57DC1D883FD21FB995169; productType = "com.apple.product-type.application"; };
+		4DC844ABCCFC0D132D087C1C = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1520; }; buildConfigurationList = 1C0E4C714B9F72D584DE8B5A; compatibilityVersion = "Xcode 14.0"; developmentRegion = "zh-Hant"; hasScannedForEncodings = 0; knownRegions = ("zh-Hant", Base,); mainGroup = FAD58DE7366495DB4650CFEF; productRefGroup = 0A703D05EADA741E291B6550; projectDirPath = ""; projectRoot = ""; targets = (058DE92451763E137316DF3A,); };
+		F83B041DB11F2960EA60E0E8 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; ENABLE_USER_SCRIPT_SANDBOXING = YES; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; DEBUG_INFORMATION_FORMAT = dwarf; ENABLE_TESTABILITY = YES; ONLY_ACTIVE_ARCH = YES; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; name = Debug; };
+		99EFD9618A02E6037CE52737 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; ENABLE_USER_SCRIPT_SANDBOXING = YES; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; SWIFT_COMPILATION_MODE = wholemodule; VALIDATE_PRODUCT = YES; }; name = Release; };
+		1C0E4C714B9F72D584DE8B5A = {isa = XCConfigurationList; buildConfigurations = (F83B041DB11F2960EA60E0E8, 99EFD9618A02E6037CE52737,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		E5901283B9BA150DB8633599 = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 1.0; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = "油跡"; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",); PRODUCT_BUNDLE_IDENTIFIER = com.example.fuellog; PRODUCT_NAME = "$(TARGET_NAME)"; TARGETED_DEVICE_FAMILY = 1; }; name = Debug; };
+		C36520274E9732293564B812 = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 1.0; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = "油跡"; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",); PRODUCT_BUNDLE_IDENTIFIER = com.example.fuellog; PRODUCT_NAME = "$(TARGET_NAME)"; TARGETED_DEVICE_FAMILY = 1; }; name = Release; };
+		1BC6BF66902A751AC8EC7A9F = {isa = XCConfigurationList; buildConfigurations = (E5901283B9BA150DB8633599, C36520274E9732293564B812,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+	};
+	rootObject = 4DC844ABCCFC0D132D087C1C;
+}
