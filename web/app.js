@@ -123,34 +123,37 @@ function render() {
     ? `<select id="pick" aria-label="切換車輛">${options(data.vehicles.map(x => [x.id, x.name]), v.id)}</select>` : '';
   $('#tabs').innerHTML = Object.entries(TABS).map(([k, [label, d]]) =>
     `<button data-act="tab" data-id="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>${label}</button>`).join('');
-  $('#main').innerHTML = tab === 'settings' ? settingsView() : tab === 'bike' ? bikeView(v)
-    : !v ? emptyView()
-    : { log: logView, stats: statsView, reminders: remindersView }[tab](v);
-  if (tab === 'bike') mountViewer(v);
+  $('#main').innerHTML = tab === 'settings' ? settingsView() : !v ? emptyView()
+    : { bike: bikeView, log: logView, stats: statsView, reminders: remindersView }[tab](v);
+  if (tab === 'bike' && hasModel(v)) mountViewer(v);
 }
+/** 3D 模型只有大地名流這一款，其他車不能顯示成它 */
+const hasModel = v => /大地名流|goodway/i.test((v?.name ?? '').replace(/\s/g, ''));
 function bikeView(v) {
-  const list = v ? data.expenses.filter(e => e.vehicleID === v.id) : [];
+  const list = data.expenses.filter(e => e.vehicleID === v.id);
   const info = S.PARTS[part], history = info ? S.partHistory(list, part) : [], last = history[0];
-  const odometer = v ? C.currentOdometer(data, v) : 0;
+  const odometer = C.currentOdometer(data, v);
   const since = last?.odometer != null ? `，之後騎了 ${C.number(Math.max(0, odometer - last.odometer))}\u00a0km` : '';
   const rows = history.map(e => `<button class="row" data-act="expense" data-id="${esc(e.id)}"><span class="grow">${esc(e.note)}<span class="sub">${[dateText(e.date), e.odometer != null && `${C.number(e.odometer)}\u00a0km`].filter(Boolean).join(' · ')}</span></span><span class="end">${C.money(e.amount)}</span></button>`).join('');
-  return `<div class="card stage"><div id="model-slot"></div>${info ? `<p class="caption"><strong>${info.name}</strong><span>${last ? `最近一次 ${dateText(last.date)}` : '還沒有紀錄'}${info.tip ? `<br>${info.tip}` : ''}</span></p>` : ''}<div class="views">${[['左側', 3.14159], ['車頭', 4.71239], ['右側', 0], ['車尾', 1.5708]].map(([l, a]) => `<button data-act="angle" data-id="${a}">${l}</button>`).join('')}</div></div>
-    <p class="note">大地名流 2.0 125 霧海藍（前碟後鼓）。左右拖曳旋轉、雙指放大、點兩下看全車。點零件會靠近並列出紀錄。</p>
+  const model = !hasModel(v) ? `<p class="note">「${esc(v.name)}」沒有 3D 模型，目前只有大地名流 2.0 有。如果這台就是大地名流，請到「車輛」把名稱改成含有「大地名流」。</p>` : `<div class="card stage"><div id="model-slot"></div>${info ? `<p class="caption"><strong>${info.name}</strong><span>${last ? `最近一次 ${dateText(last.date)}` : '還沒有紀錄'}${info.tip ? `<br>${info.tip}` : ''}</span></p>` : ''}<div class="views">${[['左側', 3.14159], ['車頭', 4.71239], ['右側', 0], ['車尾', 1.5708]].map(([l, a]) => `<button data-act="angle" data-id="${a}">${l}</button>`).join('')}</div></div>
+    <p class="note">大地名流 2.0 125 霧海藍（前碟後鼓）。左右拖曳旋轉、雙指放大、點兩下看全車。點零件會靠近並列出紀錄。</p>`;
+  return `${model}
     <div class="chips">${Object.entries(S.PARTS).map(([k, p]) => `<button data-act="part" data-id="${k}" aria-pressed="${k === part}">${p.name}${S.partHistory(list, k).length ? ' ●' : ''}</button>`).join('')}</div>
     ${!info ? '<p class="note">選一個零件，這裡會列出更換紀錄。有 ● 的表示已有紀錄。</p>' : `<h2><span>${info.name}</span><span class="num">${history.length} 次紀錄</span></h2>
     ${last ? `<p class="note">最近一次：${dateText(last.date)}${since}</p><div class="card">${rows}</div>` : '<p class="note">還沒有紀錄。紀錄的備註寫到零件名稱，就會顯示在這裡。</p>'}
-    ${v ? `<div class="card add-part"><button class="row link" data-act="replace">＋ 記錄更換${info.name}</button></div>` : '<p class="note">先到「車輛」新增車輛，才能記錄更換。</p>'}`}`;
+    <div class="card add-part"><button class="row link" data-act="replace">＋ 記錄更換${info.name}</button></div>`}`;
 }
 function mountViewer(v) {
   if (viewer === undefined) viewer = S.createViewer(k => selectPart(k, true), () => { viewer = undefined; if (!document.hidden && tab === 'bike') render(); });
   if (!viewer) { $('#model-slot').innerHTML = '<p class="note">這個瀏覽器無法顯示 3D 模型，仍可用下方按鈕查看紀錄。</p>'; return; }
   $('#model-slot').append(viewer.canvas);
-  viewer.setPlate((v?.plate || '').trim().toUpperCase().slice(0, 10));
+  viewer.setPlate(v.plate.trim().toUpperCase().slice(0, 10));
   viewer.draw();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && tab === 'bike' && viewer === undefined) render(); });
 function selectPart(k, tapped = false) {
   part = k; render();
+  if (!hasModel(vehicle())) return;
   viewer?.focus(k, tapped);
   if (tapped) return;
   const top = $('.stage').getBoundingClientRect().top; // 從下方按鈕選的時候，把車子捲回畫面內
