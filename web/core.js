@@ -38,6 +38,13 @@ export function segments(fuels) {
   }
   return out;
 }
+/** 近幾個月內的項目（含本月），和 monthly 的範圍一致 */
+export const within = (items, months, now = new Date()) => { const from = new Date(now.getFullYear(), now.getMonth() - months + 1, 1); return items.filter(x => new Date(x.date) >= from); };
+/** 每次加油的單價，由舊到新。不同油品不能混著比，只取最近使用的那一種 */
+export function prices(fuels) {
+  const list = fuels.filter(f => f.pricePerLiter > 0).sort((a, b) => time(a) - time(b) || a.odometer - b.odometer), grade = list.at(-1)?.grade;
+  return { grade, list: list.filter(f => f.grade === grade) };
+}
 export function averageEconomy(segs) {
   const liters = segs.reduce((s, x) => s + x.liters, 0);
   return liters > 0 ? segs.reduce((s, x) => s + x.distance, 0) / liters : null;

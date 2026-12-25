@@ -141,3 +141,12 @@ test('GitHub 同步：私人限定、衝突重試、不覆蓋壞檔', async () =
     isPrivate = false; file = null; await assert.rejects(exchange(link, null, data), /公開/); assert.equal(puts, 2);
   } finally { globalThis.fetch = real; }
 });
+
+test('油價與期間', () => {
+  const f = (date, pricePerLiter, grade = 'gas92') => ({ date, pricePerLiter, grade, odometer: 1 });
+  const { grade, list } = C.prices([f('2026-12-02T00:00:00Z', 30), f('2026-10-01T00:00:00Z', 28), f('2026-11-01T00:00:00Z', 33, 'gas98'), f('2026-11-05T00:00:00Z', 0)]);
+  assert.equal(grade, 'gas92');
+  assert.deepEqual(list.map(x => x.pricePerLiter), [28, 30]);
+  assert.deepEqual(C.prices([]), { grade: undefined, list: [] });
+  assert.equal(C.within([{ date: new Date(2026, 6, 1) }, { date: new Date(2026, 5, 30) }], 6, new Date(2026, 11, 25)).length, 1);
+});

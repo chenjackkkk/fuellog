@@ -399,6 +399,12 @@ export function createViewer(onPick, onLost) {
   }
   const whole = (angle = yaw, tilt = .06) => fly({ at: CENTER, yaw: angle, pitch: tilt, zoom: 1 });
   let shown = null, turnTo = 0;
+  /** 直接回到一開始的全車角度，不播動畫 */
+  function reset() {
+    cancelAnimationFrame(frame); clearTimeout(tick); moving = null;
+    yaw = 3.75; pitch = .1; pivot = CENTER; inside = null; ghost = 0; shown = null; Object.assign(cam, { x: 0, y: 0, zoom: 1 });
+    canvas.classList.add('whole');
+  }
   /** 移到某個零件；有多個位置時，再選一次看下一個，nearest 則挑離目前角度最近的 */
   function focus(key, nearest = false) {
     const list = looks(key), away = l => Math.abs(Math.atan2(Math.sin(l.yaw - yaw), Math.cos(l.yaw - yaw)));
@@ -448,5 +454,5 @@ export function createViewer(onPick, onLost) {
   canvas.addEventListener('webglcontextlost', () => { removeEventListener('resize', draw); onLost?.(); }); // 系統回收繪圖資源時由 App 重建
   addEventListener('resize', draw);
   setPlate('');
-  return { canvas, draw, setPlate, focus, view: whole };
+  return { canvas, draw, setPlate, focus, reset, view: whole };
 }
