@@ -164,7 +164,7 @@ function emptyView() {
   if (link()) return syncing ? empty('正在從 GitHub 下載紀錄…', '完成後車輛和紀錄會自動出現。')
     : syncError ? empty('下載沒有成功', esc(syncError), '<button class="primary" data-act="sync">再試一次</button><br><button class="link" data-act="syncForm">修改同步設定</button>')
       : empty('GitHub 上還沒有紀錄', '新增車輛後會自動同步。', '<button class="primary" data-act="vehicle">新增車輛</button>');
-  return empty('開始使用油跡', '已經有紀錄的話，連接 GitHub 就會自動帶入車輛和所有紀錄。', '<button class="primary" data-act="syncForm">連接 GitHub 同步</button><br><button class="link" data-act="vehicle">第一次使用，新增車輛</button><br>' + fileButton('csv', '從 CSV 匯入紀錄', 'link'));
+  return empty('開始使用油跡', '連接 GitHub 後，會自動帶入車輛和所有紀錄。', '<button class="primary" data-act="syncForm">連接 GitHub 同步</button>');
 }
 function backupNotice() {
   const x = link();
