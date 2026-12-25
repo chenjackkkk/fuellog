@@ -10,8 +10,9 @@ const uid = () => crypto.randomUUID().toUpperCase();
 // ---- 資料 ----
 let data = C.emptyData();
 let prefs = {};
-let tab = 'log', months = 6, part = null, viewer;
+let tab = 'log', part = null, viewer;
 let picked = null; // 圖表上點選的月份
+let range = {}; // 統計區間的開始與結束月份，沒選就是全部
 const hidden = new Set(); // 沒有勾選的支出類別
 
 function load() {
@@ -77,7 +78,7 @@ function syncForm() {
       if (!/^[\w-]{20,}$/.test(token)) return '請貼上完整的金鑰。';
       return { repo, token, base: x?.repo === repo ? x.base : null };
     },
-    save: r => { if (!saveLink(r)) { alert('儲存失敗，手機的儲存空間可能不足。'); return false; } sync(); return true; },
+    save: r => { if (!saveLink(r)) { alert('儲存失敗，手機的儲存空間可能不足。'); return false; } render(); sync(); return true; },
     remove: x && (() => { if (!confirm('停止同步？這支手機和 GitHub 上的紀錄都會保留。')) return false; saveLink(null); syncError = ''; render(); return true; }),
   });
 }
@@ -204,11 +205,27 @@ function niceMax(v) {
   const p = 10 ** Math.floor(Math.log10(v || 1));
   return [1, 2, 3, 4, 5, 6, 8, 10].map(m => m * p).find(x => x >= v);
 }
-// 三張圖共用同一個期間和月份欄位，上下可以直接對照
+// 三張圖共用選擇的區間，月份欄位相同，上下可以直接對照
 const W = 340, H = 180, L = 40, B = 22, T = 18;
 const plot = (v, lo, hi, pad = 0) => T + (H - B - pad - T) * (1 - (v - lo) / (hi - lo));
 const gridLines = (ticks, y) => ticks.map(v => `<line class="grid" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${C.number(v, v % 1 ? 1 : 0)}</text>`).join('');
-const monthNames = months => { const now = new Date(), slot = (W - L) / months; return Array.from({ length: months }, (_, i) => months === 6 || i % 2 ? `<text x="${L + slot * (i + .5)}" y="${H - 5}" text-anchor="middle">${new Date(now.getFullYear(), now.getMonth() - months + 1 + i, 1).getMonth() + 1}月</text>` : '').join(''); };
+const monthIndex = d => { d = new Date(d); return d.getFullYear() * 12 + d.getMonth(); };
+const monthAt = i => new Date(Math.floor(i / 12), i % 12, 1);
+/** 選擇的區間。可以選的月份從第一筆紀錄開始，到本月為止；日期打錯時最多往前 10 年 */
+function chosenSpan(recs) {
+  const all = recs.map(r => monthIndex(r.date)), newest = Math.max(monthIndex(new Date()), ...all), oldest = Math.max(newest - 119, Math.min(...all));
+  const to = Math.min(newest, range.to ?? newest), from = Math.max(oldest, Math.min(to, range.from ?? oldest));
+  return { oldest, newest, from, to, months: to - from + 1, end: monthAt(to), whole: from === oldest && to === newest };
+}
+const rangePicker = ({ oldest, newest, from, to, whole }) => {
+  const list = Array.from({ length: newest - oldest + 1 }, (_, i) => [newest - i, `${monthAt(newest - i).getFullYear()}年${(newest - i) % 12 + 1}月`]);
+  return `<div class="range" role="group" aria-label="統計區間"><select id="range-from" aria-label="開始月份">${options(list, from)}</select><span>到</span><select id="range-to" aria-label="結束月份">${options(list, to)}</select>${whole ? '' : '<button class="link" data-act="wholeRange">全部</button>'}</div>`;
+};
+/** 月份多的時候只標幾個月，一月改標年份 */
+const monthNames = ({ months, end }) => { const slot = (W - L) / months, every = months <= 8 ? 1 : months <= 24 ? 3 : months <= 42 ? 6 : months <= 84 ? 12 : 24; return Array.from({ length: months }, (_, i) => {
+  const m = new Date(end.getFullYear(), end.getMonth() - months + 1 + i, 1), n = m.getMonth(), x = L + slot * (i + .5);
+  return (every > 12 ? n || m.getFullYear() % 2 : n % every) || x > W - 8 ? '' : `<text x="${x}" y="${H - 5}" text-anchor="middle">${n || months <= 8 ? `${n + 1}月` : m.getFullYear()}</text>`;
+}).join(''); };
 const hit = (x, w, html, label, on, cls = '') => `<rect class="hit ${cls} ${on ? 'on' : ''}" x="${x}" y="0" width="${w}" height="${H - B}" rx="6" tabindex="0" role="img" aria-label="${esc(label)}" data-readout="${esc(html)}"/>`;
 const averageLine = y => `<line class="average" x1="${L}" x2="${W}" y1="${y}" y2="${y}"/>`;
 const monthText = m => dateText(m, { year: 'numeric', month: 'long' });
@@ -217,20 +234,23 @@ const figure = (title, value, sub) => `<span class="sub">${title}</span><strong>
 /** 圖上方的數字：左邊是點選的那一筆，右邊是整個期間 */
 const chartCard = (id, total, readout, svg, details, before = '') => `<div class="card chart" id="${id}">${before}<div class="total">${total}</div><div class="readout" aria-live="polite">${readout}</div>${svg}${details}</div>`;
 
-function costCard(recs) {
+function costCard(recs, span) {
+  const { months, end } = span, name = span.whole ? '全部' : '區間';
   const seen = new Set(recs.map(C.costOf)), all = Object.keys(C.COSTS).filter(k => k === 'fuel' || k === 'maintenance' || seen.has(k));
-  const keys = all.filter(k => !hidden.has(k)), rows = C.monthly(recs, months + 1), before = rows.shift(); // 多算一個月，第一根也能和上月比
+  const keys = all.filter(k => !hidden.has(k)), rows = C.monthly(recs, months + 1, end), before = rows.shift(); // 多算一個月，第一根也能和上月比
   const totals = Object.fromEntries(keys.map(k => [k, rows.reduce((s, r) => s + r[k], 0)])), total = sum(totals, keys), mean = total / months;
   const max = niceMax(Math.max(100, ...rows.map(r => sum(r, keys)))), y = v => plot(v, 0, max), slot = (W - L) / months, bw = Math.min(26, slot * .6);
   const readout = (r, i) => {
+    if (monthIndex(r.month) === span.oldest) return month(r, '開始記錄的月份');
     const now = sum(r, keys), diff = now - sum(rows[i - 1] ?? before, keys);
-    return figure(monthText(r.month), C.money(now), i === months - 1 ? '本月到目前為止' : diff ? `比上月${diff > 0 ? '多' : '少'} ${C.money(Math.abs(diff))}` : '和上月相同')
-      + (keys.length > 1 ? `<span class="parts">${keys.map(k => `<span><i class="key ${k}"></i>${C.COSTS[k]} ${C.number(r[k])}</span>`).join('')}</span>` : '');
+    return month(r, monthText(r.month) === monthText(new Date()) ? '本月到目前為止' : diff ? `比上月${diff > 0 ? '多' : '少'} ${C.money(Math.abs(diff))}` : '和上月相同');
   };
+  const month = (r, note) => figure(monthText(r.month), C.money(sum(r, keys)), note)
+      + (keys.length > 1 ? `<span class="parts">${keys.map(k => `<span><i class="key ${k}"></i>${C.COSTS[k]} ${C.number(r[k])}</span>`).join('')}</span>` : '');
   // 只有最上層的資料端有圓角
   const bar = (x, top, bottom, cls, round) => {
     const h = bottom - top; if (h <= 0) return '';
-    const r = round ? Math.min(4, h) : 0;
+    const r = round ? Math.min(4, h, bw / 2) : 0;
     return `<path class="${cls}" d="M${x} ${bottom}V${top + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}V${bottom}z"/>`;
   };
   const at = Math.max(0, picked === null ? months - 1 : rows.findIndex(r => +r.month === picked));
@@ -241,18 +261,19 @@ function costCard(recs) {
     return hit(L + slot * i, slot, readout(r, i), label, i === at, 'band').replace('/>', ` data-month="${+r.month}"/>`)
       + used.map((k, n) => { const from = base; base += r[k]; return bar(x, y(base), y(from) - (n ? 2 : 0), `f-${k}`, n === used.length - 1); }).join('')
   }).join('');
-  const values = months === 6 ? rows.map((r, i) => (sum(r, keys) ? `<text class="value" x="${L + slot * (i + .5)}" y="${y(sum(r, keys)) - 5}" text-anchor="middle">${C.number(sum(r, keys))}</text>` : '')).join('') : '';
+  const top = Math.max(...rows.map(r => sum(r, keys))), few = months <= 8; // 月份多時只標最高的那個月
+  const values = rows.map((r, i) => (sum(r, keys) && (few || sum(r, keys) === top) ? `<text class="value" x="${L + slot * (i + .5)}" y="${y(sum(r, keys)) - 5}" text-anchor="middle">${C.number(sum(r, keys))}</text>` : '')).join('');
   const head = ['月份', ...keys.map(k => C.COSTS[k]), ...(keys.length === 1 ? [] : ['合計'])];
   const cells = r => [...keys.map(k => r[k]), ...(keys.length === 1 ? [] : [sum(r, keys)])].map(n => C.number(n));
-  return chartCard('cost', figure(`近 ${months} 個月合計`, C.money(total), keys.length ? `<i class="dash"></i>平均每月 ${C.money(mean)}` : '請選擇至少一個類別'), readout(rows[at], at),
-    `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="每月支出圖">${gridLines([0, max / 2, max], y)}${body}${total ? averageLine(y(mean)) : ''}${values}${monthNames(months)}</svg>`,
+  return chartCard('cost', figure(`${name}合計`, C.money(total), keys.length ? `<i class="dash"></i>平均每月 ${C.money(mean)}` : '請選擇至少一個類別'), readout(rows[at], at),
+    `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="每月支出圖">${gridLines([0, max / 2, max], y)}${body}${total ? averageLine(y(mean)) : ''}${values}${monthNames(span)}</svg>`,
     table(head, [...rows.map(r => [`${r.month.getFullYear()}/${r.month.getMonth() + 1}`, ...cells(r)]), ['合計', ...cells(totals)]]),
     `<div class="kinds" role="group" aria-label="要統計的類別，可複選"><button data-act="kind" data-id="all" aria-pressed="${keys.length === all.length}"><i class="key all"></i>全選</button>${all.map(k => `<button data-act="kind" data-id="${k}" aria-pressed="${!hidden.has(k)}"><i class="key ${k}"></i>${C.COSTS[k].replace('支出', '')}</button>`).join('')}</div>`);
 }
 
 /** 依日期畫的折線。points：{ date, value }，由舊到新 */
-function lineChart(cls, name, points, mean, readout) {
-  const now = new Date(), first = now.getFullYear() * 12 + now.getMonth() - months + 1, slot = (W - L) / months;
+function lineChart(cls, name, points, mean, readout, span) {
+  const { months, end } = span, first = end.getFullYear() * 12 + end.getMonth() - months + 1, slot = (W - L) / months;
   const vals = points.map(p => p.value), low = Math.min(...vals), high = Math.max(...vals);
   const step = [.5, 1, 2, 5, 10, 20, 50].find(s => (high - low) / s <= 3) ?? 100, lo = Math.floor(low / step) * step, hi = Math.max(lo + step, Math.ceil(high / step) * step);
   const y = v => plot(v, lo, hi, 12), ticks = Array.from({ length: Math.round((hi - lo) / step) + 1 }, (_, i) => lo + step * i);
@@ -263,45 +284,44 @@ function lineChart(cls, name, points, mean, readout) {
     <polyline class="trend" points="${xs.map((x, i) => `${x.toFixed(1)},${y(vals[i]).toFixed(1)}`).join(' ')}"/>
     ${points.length <= 30 ? xs.map((x, i) => `<circle class="dot" cx="${x}" cy="${y(vals[i])}" r="3.5"/>`).join('') : ''}
     ${xs.map((x, i) => hit(edge(i), Math.max(0, edge(i + 1) - edge(i)), readout(i), readout(i).replace(/<[^>]*>/g, ' '), i === xs.length - 1)
-      + `<g class="cursor"><line x1="${x}" x2="${x}" y1="${T - 6}" y2="${H - B}"/><circle class="dot" cx="${x}" cy="${y(vals[i])}" r="5.5"/></g>`).join('')}${high > low ? mark(high, -9) + mark(low, 18) : ''}${monthNames(months)}</svg>`;
+      + `<g class="cursor"><line x1="${x}" x2="${x}" y1="${T - 6}" y2="${H - B}"/><circle class="dot" cx="${x}" cy="${y(vals[i])}" r="5.5"/></g>`).join('')}${high > low ? mark(high, -9) + mark(low, 18) : ''}${monthNames(span)}</svg>`;
 }
 const fullDate = d => dateText(d, { year: 'numeric', month: 'long', day: 'numeric' });
 const fewPoints = text => `<div class="card chart"><p class="note">${text}</p></div>`;
-function trendCard(all) {
-  const segs = C.within(all, months).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
-  if (segs.length < 2) return fewPoints(all.length > 1 ? `近 ${months} 個月的資料不足，加滿油後會繼續更新。` : '至少加滿三次後會顯示趨勢。');
+function trendCard(all, span) {
+  const segs = C.within(all, span.months, span.end).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  if (segs.length < 2) return fewPoints(span.whole ? '至少加滿三次後會顯示趨勢。' : '這段區間的紀錄太少，請選長一點。');
   const mean = C.averageEconomy(segs), points = segs.map(s => ({ date: s.date, value: s.kmPerLiter }));
   const readout = i => { const p = Math.round((points[i].value / mean - 1) * 100); return figure(fullDate(points[i].date), `${C.number(points[i].value, 1)} km/L`, p ? `比平均${p > 0 ? '省' : '耗'}油 ${Math.abs(p)}%` : '和平均差不多'); };
-  return chartCard('economy', figure(`<i class="dash"></i>近 ${months} 個月平均`, `${C.number(mean, 1)} km/L`, '越高越省油'), readout(points.length - 1),
-    lineChart('economy', '油耗趨勢圖', points, mean, readout), table(['日期', '里程', 'km/L'], segs.map(s => [dateText(s.date), C.number(s.distance), C.number(s.kmPerLiter, 2)])));
+  return chartCard('economy', figure(`<i class="dash"></i>${span.whole ? '全部' : '區間'}平均`, `${C.number(mean, 1)} km/L`, '越高越省油'), readout(points.length - 1),
+    lineChart('economy', '油耗趨勢圖', points, mean, readout, span), table(['日期', '里程', 'km/L'], segs.map(s => [dateText(s.date), C.number(s.distance), C.number(s.kmPerLiter, 2)])));
 }
-function priceCard(fuels) {
-  const { grade, list: all } = C.prices(fuels), list = C.within(all, months);
-  if (list.length < 2) return fewPoints(all.length > 1 ? `近 ${months} 個月的加油紀錄不足。` : '至少加油兩次後會顯示油價變化。');
+function priceCard(fuels, span) {
+  const all = C.prices(fuels).list, list = C.within(all, span.months, span.end);
+  if (list.length < 2) return fewPoints(span.whole ? '至少加油兩次後會顯示油價變化。' : '這段區間的紀錄太少，請選長一點。');
   const points = list.map(f => ({ date: f.date, value: f.pricePerLiter })), liters = list.reduce((s, f) => s + f.liters, 0), mean = list.reduce((s, f) => s + f.pricePerLiter * f.liters, 0) / liters;
-  const offset = all.length - list.length;
+  const offset = all.indexOf(list[0]);
   const readout = i => { const last = all[offset + i - 1], d = last ? Math.round((points[i].value - last.pricePerLiter) * 100) / 100 : null;
     return figure(fullDate(points[i].date), `${C.number(points[i].value, 2)} 元/L`, d === null ? '第一次加油' : d ? `比上次${d > 0 ? '漲' : '跌'} ${C.number(Math.abs(d), 2)} 元` : '和上次相同'); };
   const vals = points.map(p => p.value);
-  return chartCard('price', figure(`<i class="dash"></i>近 ${months} 個月平均`, `${C.number(mean, 2)} 元/L`, `${C.number(Math.min(...vals), 1)}～${C.number(Math.max(...vals), 1)} 元`), readout(points.length - 1),
-    lineChart('price', '油價波動圖', points, mean, readout), table(['日期', '元/L', '公升'], list.map(f => [dateText(f.date), C.number(f.pricePerLiter, 2), C.number(f.liters, 2)])))
-    + `<p class="note">依你每次加油的單價（${C.GRADES[grade]}），不是中油牌價。</p>`;
+  return chartCard('price', figure(`<i class="dash"></i>${span.whole ? '全部' : '區間'}平均`, `${C.number(mean, 2)} 元/L`, `${C.number(Math.min(...vals), 1)}～${C.number(Math.max(...vals), 1)} 元`), readout(points.length - 1),
+    lineChart('price', '油價波動圖', points, mean, readout, span), table(['日期', '元/L', '公升'], list.map(f => [dateText(f.date), C.number(f.pricePerLiter, 2), C.number(f.liters, 2)])));
 }
 const table = (head, rows) => `<details><summary>看表格</summary><div class="scroll"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
 
 function statsView(v) {
   const recs = C.records(data, v.id);
   if (!recs.length) return empty('還沒有統計', '新增加油或支出紀錄後，這裡會顯示油耗和花費。');
-  const fuels = data.fuels.filter(f => f.vehicleID === v.id), segs = C.segments(fuels);
+  const fuels = data.fuels.filter(f => f.vehicleID === v.id), segs = C.segments(fuels), span = chosenSpan(recs), mixed = new Set(fuels.map(f => f.grade)).size > 1; // 換過油品時註明是哪一種
   const total = recs.reduce((s, r) => s + r.amount, 0), avg = C.averageEconomy(segs);
   const distance = Math.max(0, ...recs.filter(r => r.odometer !== null).map(r => r.odometer - v.initialOdometer));
   const stat = (k, val) => `<div class="row"><span class="grow">${k}</span><span class="end">${val ?? '資料不足'}</span></div>`;
   return `<h2>累計</h2><div class="card">${stat('平均油耗', avg && `${C.number(avg, 2)} km/L`)}${stat('最近一次油耗', segs.length ? `${C.number(segs.at(-1).kmPerLiter, 2)} km/L` : null)}
     ${stat('每公里成本', distance ? C.money(total / distance, 2) : null)}${stat('行駛里程', `${C.number(distance)} km`)}${stat('總支出', C.money(total))}</div>
-    <div class="seg period" role="group" aria-label="圖表期間">${[6, 12].map(n => `<button data-act="months" data-id="${n}" aria-pressed="${n === months}">近 ${n} 個月</button>`).join('')}</div>
-    <h2>每月支出（元）</h2>${costCard(recs)}
-    <h2>油耗趨勢（km/L）</h2>${trendCard(segs)}
-    <h2>油價波動（元/L）</h2>${priceCard(fuels)}`;
+    <h2>選擇區間</h2>${rangePicker(span)}
+    <h2>每月支出（元）</h2>${costCard(recs, span)}
+    <h2>油耗趨勢（km/L）</h2>${trendCard(segs, span)}
+    <h2>油價波動（元/L）${mixed ? `<span>${C.GRADES[C.prices(fuels).grade]}</span>` : ''}</h2>${priceCard(fuels, span)}`;
 }
 
 const STATUS = { overdue: '已到期', soon: '即將到期', upcoming: '未到期', done: '已完成' };
@@ -320,8 +340,7 @@ function settingsView() {
   return `<div id="sync">${syncCard()}</div>
     <h2>我的車輛</h2><div class="card">${data.vehicles.map(v => `<button class="row" data-act="vehicle" data-id="${esc(v.id)}"><span class="grow">${esc(v.name)}<span class="sub">${esc(v.plate)}</span></span><span class="end">${C.number(C.currentOdometer(data, v))} km</span></button>`).join('')}
     <button class="row link" data-act="vehicle">＋ 新增車輛</button></div>
-    <h2>${link() ? '手動備份（選用）' : '備份與匯入'}</h2><div class="card"><button class="row link" data-act="backup">備份全部資料</button>${fileButton('restore', '從備份還原', 'row link')}${fileButton('csv', '匯入 CSV', 'row link')}<button class="row link" data-act="csv">匯出 CSV（Excel 可開啟）</button></div>
-    <p class="note">${prefs.backup ? `上次備份：${dateText(prefs.backup)}。` : ''}${link() ? '紀錄存在這支手機，並同步到你的 GitHub 私人儲存庫。' : '資料只存在這支手機的這個 App 裡。從主畫面刪除 App 或清除網站資料都會刪掉紀錄，請定期備份到「檔案」或 iCloud 雲碟。'}</p>`;
+    <h2>${link() ? '手動備份（選用）' : '備份與匯入'}</h2><div class="card"><button class="row link" data-act="backup">備份全部資料</button>${fileButton('restore', '從備份還原', 'row link')}${fileButton('csv', '匯入 CSV', 'row link')}<button class="row link" data-act="csv">匯出 CSV（Excel 可開啟）</button></div>${link() ? '' : `<p class="note">${prefs.backup ? `上次備份：${dateText(prefs.backup)}。` : ''}資料只存在這支手機的這個 App 裡。從主畫面刪除 App 或清除網站資料都會刪掉紀錄，請定期備份到「檔案」或 iCloud 雲碟。</p>`}`;
 }
 
 // 檔案欄位透明地蓋在按鈕上，手指點到的就是系統元件
@@ -533,14 +552,15 @@ function renderStats() {
   for (const x of open) { const d = $(`#${x} details`); if (d) d.open = true; }
   if (act) $(`#main [data-act="${act}"][data-id="${id}"]`)?.focus({ preventScroll: true });
 }
-/** 換分頁時回到初始狀態，不留下之前選的期間、類別、月份和零件 */
+/** 換分頁時回到初始狀態，不留下之前選的區間、類別、月份和零件 */
 function openTab(id) {
-  tab = id; months = 6; picked = null; part = null; hidden.clear();
+  tab = id; picked = null; range = {}; part = null; hidden.clear();
   viewer?.reset();
   render(); scrollTo(0, 0);
 }
 const actions = {
-  tab: openTab, months: id => { months = +id; renderStats(); },
+  tab: openTab,
+  wholeRange: () => { range = {}; picked = null; renderStats(); },
   kind: id => {
     if (id !== 'all') hidden.delete(id) || hidden.add(id);
     else { const on = $('.kinds [data-id=all]').ariaPressed === 'true'; hidden.clear(); if (on) Object.keys(C.COSTS).forEach(k => hidden.add(k)); } // 已全選時再按一次就全部取消
@@ -555,7 +575,12 @@ const actions = {
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) actions[b.dataset.act](b.dataset.id); });
 document.addEventListener('change', e => {
   const el = e.target;
-  if (el.id === 'pick') { savePrefs({ vehicle: el.value }); render(); }
+  if (el.id === 'range-from' || el.id === 'range-to') { // 開始比結束晚時，把另一邊一起移過去
+    let [from, to] = [+$('#range-from').value, +$('#range-to').value];
+    if (from > to) el.id === 'range-from' ? to = from : from = to;
+    range = { from, to }; picked = null; renderStats(); $('#' + el.id).focus({ preventScroll: true });
+  }
+  if (el.id === 'pick') { range = {}; picked = null; savePrefs({ vehicle: el.value }); render(); }
   const file = el.dataset.file && el.files[0];
   if (!file) return;
   ({ csv: readCsv, restore })[el.dataset.file](file);

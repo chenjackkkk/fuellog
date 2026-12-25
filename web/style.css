@@ -45,9 +45,6 @@ button.grow { text-align: left; }
 #tabs button { flex: 1; max-width: 160px; min-height: 58px; color: var(--muted); font-size: 12px; }
 #tabs svg { display: block; margin: 0 auto 3px; }
 #tabs [aria-current] { color: var(--accent); font-weight: 600; }
-.seg { display: flex; background: var(--bg); border-radius: 10px; padding: 2px; margin-bottom: 12px; }
-.seg button { flex: 1; border-radius: 8px; font-size: 15px; }
-.seg [aria-pressed=true] { background: var(--card); font-weight: 600; box-shadow: 0 1px 3px #0003; }
 .chart { padding: 14px 16px; }
 .chart svg { display: block; width: 100%; max-width: 480px; margin: auto; }
 .chart text { font-size: 11px; fill: var(--muted); }
@@ -56,7 +53,6 @@ button.grow { text-align: left; }
 :is(.readout, .total) strong { display: block; font-size: 22px; line-height: 1.25; white-space: nowrap; } .total strong { color: var(--muted); font-weight: 600; }
 .parts { display: flex; flex-wrap: wrap; gap: 2px 14px; clear: both; padding-top: 8px; font-size: 13px; } .parts > span { white-space: nowrap; }
 .dash { display: inline-block; width: 14px; margin-right: 5px; border-top: 2px dashed var(--muted); vertical-align: middle; }
-.period { background: var(--line); margin: 24px 0 0; }
 .key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; }
 .key.fuel { background: var(--fuel); } .key.maintenance { background: var(--other); } .key.repair { background: var(--repair); } .key.rest { background: var(--rest); }
 .f-fuel { fill: var(--fuel); } .f-maintenance { fill: var(--other); } .f-repair { fill: var(--repair); } .f-rest { fill: var(--rest); }
@@ -68,7 +64,7 @@ button.grow { text-align: left; }
 .grid { stroke: var(--line); } .trend { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .average { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 4; pointer-events: none; }
 .chart .value { fill: var(--ink); stroke: var(--card); stroke-width: 4; paint-order: stroke; stroke-linejoin: round; font-weight: 600; pointer-events: none; }
-svg.economy { --c: var(--fuel); } svg.price { --c: var(--price); } .chart svg { touch-action: pan-y; }
+svg.economy { --c: var(--fuel); } svg.price { --c: var(--price); } .chart svg { touch-action: pan-y; overflow: visible; }
 .dot { fill: var(--c); stroke: var(--card); stroke-width: 1; } .cursor .dot { stroke-width: 2; }
 .hit { fill: transparent; cursor: pointer; outline: none; } .hit.band.on { fill: var(--ink); fill-opacity: .08; } .chart path { pointer-events: none; }
 .cursor { visibility: hidden; pointer-events: none; } .hit.on + .cursor { visibility: visible; } .cursor line { stroke: var(--muted); }
@@ -104,3 +100,4 @@ form .card + .card, form .note + .card { margin-top: 18px; }
 .chips button { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 0 14px; font-size: 15px; }
 .chips [aria-pressed=true] { background: #0b746d; border-color: #0b746d; color: #fff; }
 .add-part { margin-top: 12px; }
+.range { display: flex; align-items: center; gap: 10px; } .range select { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; } .range button { min-width: 44px; }

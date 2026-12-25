@@ -148,5 +148,5 @@ test('油價與期間', () => {
   assert.equal(grade, 'gas92');
   assert.deepEqual(list.map(x => x.pricePerLiter), [28, 30]);
   assert.deepEqual(C.prices([]), { grade: undefined, list: [] });
-  assert.equal(C.within([{ date: new Date(2026, 6, 1) }, { date: new Date(2026, 5, 30) }], 6, new Date(2026, 11, 25)).length, 1);
+  assert.equal(C.within([{ date: new Date(2026, 6, 1) }, { date: new Date(2026, 5, 30) }, { date: new Date(2027, 0, 1) }], 6, new Date(2026, 11, 25)).length, 1);
 });
