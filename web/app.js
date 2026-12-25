@@ -32,18 +32,23 @@ function savePrefs(change) {
 }
 // ---- GitHub 同步 ----
 // 金鑰只存在這支手機，只會送到 api.github.com
-let syncing = false, syncError = '', syncTimer;
+let syncing = false, waiting = false, syncError = '', syncTimer;
 const link = () => { try { return JSON.parse(localStorage.getItem(LINK)); } catch { return null; } };
 const saveLink = x => { try { x ? localStorage.setItem(LINK, JSON.stringify(x)) : localStorage.removeItem(LINK); return true; } catch { return false; } };
 /** 本機資料不見時不能當成「全部刪除」同步出去 */
 function forgetBase() { const x = link(); if (x) saveLink({ ...x, base: null }); }
 const later = (ms = 2500) => { clearTimeout(syncTimer); if (link()) syncTimer = setTimeout(sync, ms); };
+/** 在「車輛」只換同步那一塊：整頁重畫會讓正在選的檔案失效 */
+function showSync() {
+  if (tab === 'settings') $('#sync').innerHTML = syncCard(); else if (tab === 'log' || !data.vehicles.length) render();
+}
 async function sync() {
   const x = link();
-  if (!x || syncing) return;
+  if (!x) return;
+  if (syncing) { waiting = true; return; } // 這次結束後再同步一次
   clearTimeout(syncTimer);
   syncing = true; syncError = '';
-  if (tab === 'settings') render();
+  showSync();
   const before = data;
   let again = false;
   try {
@@ -55,14 +60,16 @@ async function sync() {
     } else if (C.sameData(merged, before) || commit(merged, true)) saveLink({ ...now, base: merged, at: Date.now() });
   } catch (e) { syncError = e.message; }
   syncing = false;
-  if (tab === 'settings' || tab === 'log') render();
-  if (again) later();
+  showSync();
+  if (again || waiting) { waiting = false; later(); }
 }
+/** 從 GitHub Pages 開啟時，紀錄預設放在同一個帳號的 fuellog-data */
+const defaultRepo = () => location.hostname.endsWith('.github.io') ? `${location.hostname.split('.')[0]}/fuellog-data` : '';
 function syncForm() {
   const x = link();
   openSheet({
     title: 'GitHub 同步', action: '連接',
-    body: card(text('repo', '儲存庫', x?.repo ?? '', '帳號/fuellog-data'), field('金鑰', '<input name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">'))
+    body: card(text('repo', '儲存庫', x?.repo ?? defaultRepo(), '帳號/fuellog-data'), field('金鑰', '<input name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">'))
       + '<p class="note">儲存庫必須是私人的。金鑰請用 Fine-grained token，只選這個儲存庫，權限只開 Contents 的 Read and write。金鑰只存在這支手機。</p>',
     build(f) {
       const repo = f.repo.value.trim().replace(/^https:\/\/github\.com\//, '').replace(/(\.git)?\/?$/, ''), token = f.token.value.trim();
@@ -117,7 +124,7 @@ function render() {
   $('#tabs').innerHTML = Object.entries(TABS).map(([k, [label, d]]) =>
     `<button data-act="tab" data-id="${k}" ${k === tab ? 'aria-current="page"' : ''}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>${label}</button>`).join('');
   $('#main').innerHTML = tab === 'settings' ? settingsView() : tab === 'bike' ? bikeView(v)
-    : !v ? empty('先新增一台車', '之後就能記錄加油、保養和其他支出。', '<button class="primary" data-act="vehicle">新增車輛</button><br>' + fileButton('csv', '從 CSV 匯入紀錄', 'link') + '')
+    : !v ? emptyView()
     : { log: logView, stats: statsView, reminders: remindersView }[tab](v);
   if (tab === 'bike') mountViewer(v);
 }
@@ -152,6 +159,13 @@ function selectPart(k, tapped = false) {
 const empty = (title, text, action = '') => `<div class="empty"><strong>${title}</strong><p>${text}</p>${action}</div>`;
 const options = (pairs, value) => pairs.map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(value) ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
+/** 還沒有車輛時的畫面。已經有 GitHub 紀錄的人要先連接，不然會多出一台重複的車 */
+function emptyView() {
+  if (link()) return syncing ? empty('正在從 GitHub 下載紀錄…', '完成後車輛和紀錄會自動出現。')
+    : syncError ? empty('下載沒有成功', esc(syncError), '<button class="primary" data-act="sync">再試一次</button><br><button class="link" data-act="syncForm">修改同步設定</button>')
+      : empty('GitHub 上還沒有紀錄', '新增車輛後會自動同步。', '<button class="primary" data-act="vehicle">新增車輛</button>');
+  return empty('開始使用油跡', '已經有紀錄的話，連接 GitHub 就會自動帶入車輛和所有紀錄。', '<button class="primary" data-act="syncForm">連接 GitHub 同步</button><br><button class="link" data-act="vehicle">第一次使用，新增車輛</button><br>' + fileButton('csv', '從 CSV 匯入紀錄', 'link'));
+}
 function backupNotice() {
   const x = link();
   if (x && syncError && !(Date.now() - x.at < 864e5)) return `<div class="notice"><span class="grow">GitHub 同步沒有成功：${esc(syncError)}</span><button class="link" data-act="sync">再試</button></div>`;
@@ -269,10 +283,10 @@ function remindersView(v) {
     + '<div class="addbar"><button class="primary" data-act="reminder">＋ 新增提醒</button></div>';
 }
 function settingsView() {
-  return `<h2>我的車輛</h2><div class="card">${data.vehicles.map(v => `<button class="row" data-act="vehicle" data-id="${esc(v.id)}"><span class="grow">${esc(v.name)}<span class="sub">${esc(v.plate)}</span></span><span class="end">${C.number(C.currentOdometer(data, v))} km</span></button>`).join('')}
+  return `<div id="sync">${syncCard()}</div>
+    <h2>我的車輛</h2><div class="card">${data.vehicles.map(v => `<button class="row" data-act="vehicle" data-id="${esc(v.id)}"><span class="grow">${esc(v.name)}<span class="sub">${esc(v.plate)}</span></span><span class="end">${C.number(C.currentOdometer(data, v))} km</span></button>`).join('')}
     <button class="row link" data-act="vehicle">＋ 新增車輛</button></div>
-    ${syncCard()}
-    <h2>資料</h2><div class="card"><button class="row link" data-act="backup">備份全部資料</button>${fileButton('restore', '從備份還原', 'row link')}${fileButton('csv', '匯入 CSV', 'row link')}<button class="row link" data-act="csv">匯出 CSV（Excel 可開啟）</button></div>
+    <h2>${link() ? '手動備份（選用）' : '資料'}</h2><div class="card"><button class="row link" data-act="backup">備份全部資料</button>${fileButton('restore', '從備份還原', 'row link')}${fileButton('csv', '匯入 CSV', 'row link')}<button class="row link" data-act="csv">匯出 CSV（Excel 可開啟）</button></div>
     <p class="note">${prefs.backup ? `上次備份：${dateText(prefs.backup)}。` : ''}${link() ? '紀錄存在這支手機，並同步到你的 GitHub 私人儲存庫。' : '資料只存在這支手機的這個 App 裡。從主畫面刪除 App 或清除網站資料都會刪掉紀錄，請定期備份到「檔案」或 iCloud 雲碟。'}</p>`;
 }
 
@@ -518,6 +532,7 @@ document.addEventListener('visibilitychange', () => { if (link()) sync(); });
 
 load();
 render();
+sync(); // 每次開啟都先取得最新紀錄
 sync();
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

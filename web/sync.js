@@ -8,14 +8,14 @@ async function call(link, path, body) {
   let res;
   try {
     res = await fetch(`https://api.github.com/repos/${link.repo}${path}`, {
-      method: body ? 'PUT' : 'GET', cache: 'no-store', body: body && JSON.stringify(body),
+      method: body ? 'PUT' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(20000), body: body && JSON.stringify(body),
       headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${link.token}` },
     });
   } catch { throw new Error('連不上 GitHub，恢復連線後會自動再試。'); }
   return res;
 }
 function check(res) {
-  if (res.ok) return res.json();
+  if (res.ok) return res.json().catch(() => { throw new Error('連線中斷，恢復連線後會自動再試。'); });
   throw new Error(res.status === 401 ? '金鑰無效或已過期，請重新設定。'
     : res.status === 403 || res.status === 404 ? '找不到儲存庫，或金鑰沒有這個儲存庫的 Contents 讀寫權限。'
       : `GitHub 回應錯誤（${res.status}），稍後會再試。`);
