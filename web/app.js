@@ -538,4 +538,12 @@ render();
 sync(); // 每次開啟都先取得最新紀錄
 sync();
 navigator.storage?.persist?.();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker, updating = !!sw.controller; // 第一次安裝不用重新載入
+  sw.addEventListener('controllerchange', () => {
+    if (!updating) return;
+    const d = $('#sheet'), reload = () => location.reload();
+    if (d.open) d.addEventListener('close', reload, { once: true }); else reload(); // 正在填表單就等填完
+  });
+  sw.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
+}
